@@ -5,10 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JPG ↔ PDF Dönüştürücü</title>
 <style>
-:root{--bg:#f4f2ee;--card:#fff;--ink:#1d2433;--mute:#6b7280;--line:#dcd8d0;--acc:#1f5eff;--acc-ink:#fff;--soft:#eaf0ff}
-@media (prefers-color-scheme:dark){:root{--bg:#14171f;--card:#1c212c;--ink:#eceff5;--mute:#98a1b3;--line:#2e3545;--acc:#6c93ff;--acc-ink:#0d1220;--soft:#232b40}}
+:root{color-scheme:dark;--bg:#0b0a2a;--card:rgba(30,22,78,.68);--ink:#f3f0ff;--mute:#b9afe6;--line:rgba(178,160,255,.3);--acc:#ff7ac6;--acc-ink:#2a0f3a;--soft:rgba(150,130,255,.2)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(900px 600px at 15% 10%,rgba(255,106,193,.28),transparent 60%),radial-gradient(800px 600px at 90% 20%,rgba(80,200,255,.22),transparent 60%),radial-gradient(900px 700px at 60% 100%,rgba(140,90,255,.35),transparent 60%),linear-gradient(180deg,#0b0a2a,#17104a 60%,#241160) fixed}
 main{max-width:760px;margin:0 auto;padding:32px 16px 64px}
 h1{font-size:1.7rem;margin:0 0 4px;letter-spacing:-.01em}
 .sub{color:var(--mute);margin:0 0 24px}
@@ -44,12 +43,31 @@ select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;backgroun
 .grid figcaption{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-size:.85rem}
 .grid a{color:var(--acc);font-weight:600;text-decoration:none}
 .foot{margin-top:24px;color:var(--mute);font-size:.85rem}
-:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#space{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+main{position:relative;z-index:1}
+h1{background:linear-gradient(90deg,#ffe27a,#ff9ad5,#8fe3ff);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block}
+h1 .rocket{-webkit-text-fill-color:initial;display:inline-block;animation:bob 3s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-6px) rotate(6deg)}}
+.panel{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 40px rgba(10,5,50,.5)}
+.tabs button{background:var(--card);backdrop-filter:blur(8px);transition:transform .15s,box-shadow .15s}
+.tabs button:hover{transform:translateY(-2px)}
+.tabs button[aria-selected=true],.btn{background:linear-gradient(135deg,#ff7ac6,#ffb347);color:var(--acc-ink);border-color:transparent;box-shadow:0 4px 18px rgba(255,122,198,.45)}
+.btn{transition:transform .15s,box-shadow .15s}
+.btn:hover:not(:disabled){transform:translateY(-2px) scale(1.03);box-shadow:0 8px 24px rgba(255,160,120,.55)}
+.btn.alt{background:var(--soft);color:var(--ink);box-shadow:none}
+.drop{border-color:rgba(178,160,255,.5)}
+.drop:hover,.drop.over{border-color:#8fe3ff;background:rgba(143,227,255,.12)}
+select{background:rgba(20,14,56,.9);color:var(--ink)}
+input[type=range]{accent-color:#ff7ac6}
+.msg.err{color:#ff9a9a}
+@media (prefers-reduced-motion:reduce){h1 .rocket{animation:none}}
+:focus-visible{outline:3px solid #8fe3ff;outline-offset:2px}
 </style>
 </head>
 <body>
+<canvas id="space" aria-hidden="true"></canvas>
 <main>
-  <h1>JPG ↔ PDF Dönüştürücü</h1>
+  <h1><span class="rocket">🚀</span> JPG ↔ PDF Dönüştürücü</h1>
   <p class="sub">Dosyaların bilgisayarından çıkmaz; dönüştürme tamamen tarayıcında yapılır.</p>
 
   <div class="tabs" role="tablist">
@@ -67,8 +85,22 @@ select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;backgroun
     <div class="opts">
       <label class="f">Sayfa boyutu
         <select id="pageMode">
-          <option value="fit">Görselin boyutu</option>
-          <option value="a4">A4</option>
+          <option value="fit">Görselin kendi boyutu</option>
+          <optgroup label="A serisi">
+            <option value="a3">A3 (297 × 420 mm)</option>
+            <option value="a4">A4 (210 × 297 mm)</option>
+            <option value="a5">A5 (148 × 210 mm)</option>
+            <option value="a6">A6 (105 × 148 mm)</option>
+          </optgroup>
+          <optgroup label="B serisi">
+            <option value="b4">B4 (250 × 353 mm)</option>
+            <option value="b5">B5 (176 × 250 mm)</option>
+          </optgroup>
+          <optgroup label="Amerikan boyutları">
+            <option value="letter">Letter (8.5 × 11 in)</option>
+            <option value="legal">Legal (8.5 × 14 in)</option>
+            <option value="tabloid">Tabloid (11 × 17 in)</option>
+          </optgroup>
         </select>
       </label>
       <button class="btn" id="makePdf" disabled>PDF oluştur ve indir</button>
@@ -196,16 +228,18 @@ $("makePdf").onclick = async () => {
   btn.disabled = true;
   try {
     const { jsPDF } = window.jspdf;
-    const a4 = $("pageMode").value === "a4";
+    const SIZES = { a3: [842, 1191], a4: [595, 842], a5: [420, 595], a6: [298, 420],
+      b4: [709, 1001], b5: [499, 709], letter: [612, 792], legal: [612, 1008], tabloid: [792, 1224] };
+    const mode = $("pageMode").value, size = SIZES[mode];
     let pdf = null;
     for (let i = 0; i < items.length; i++) {
       say("msg1", `İşleniyor: ${i + 1} / ${items.length}`);
       const c = await toJpegCanvas(items[i].file);
       const data = c.toDataURL("image/jpeg", 0.92);
       let pw, ph, x = 0, y = 0, iw, ih;
-      if (a4) {
-        const land = c.width > c.height;
-        pw = land ? 842 : 595; ph = land ? 595 : 842;
+      if (size) {
+        const land = c.width > c.height; // yatay görsel için sayfa da yatay olur
+        pw = land ? size[1] : size[0]; ph = land ? size[0] : size[1];
         const s = Math.min(pw / c.width, ph / c.height);
         iw = c.width * s; ih = c.height * s;
         x = (pw - iw) / 2; y = (ph - ih) / 2;
@@ -292,6 +326,113 @@ $("zipBtn").onclick = async () => {
   download(await zip.generateAsync({ type: "blob" }), pdfFile.name.replace(/\.pdf$/i, "") + "_jpg.zip");
   say("msg2", "ZIP indirildi.");
 };
+
+/* ---------- Uzay arka planı ---------- */
+(function () {
+  const cv = $("space"), cx = cv.getContext("2d");
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const colors = ["#ffffff", "#ffe27a", "#ff9ad5", "#8fe3ff", "#c4a6ff"];
+  let W, H, stars = [], shoot = null, nextShoot = 2500;
+  let mx = -9999, my = -9999, tx = 0, ty = 0, px = 0, py = 0;
+  const R = 140; // fare etki yarıçapı
+
+  function mk() {
+    const z = 0.2 + Math.random() * 0.8;
+    return { x: Math.random() * W, y: Math.random() * H, z, r: 0.4 + z * 1.6,
+      vx: (0.03 + Math.random() * 0.12) * z, vy: -(0.02 + Math.random() * 0.1) * z,
+      c: colors[(Math.random() * colors.length) | 0], tw: Math.random() * 6.28,
+      ox: 0, oy: 0 };
+  }
+  function resize() {
+    const d = Math.min(devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    cv.width = W * d; cv.height = H * d;
+    cx.setTransform(d, 0, 0, d, 0, 0);
+    const n = Math.max(70, Math.min(260, Math.round(W * H / 6500)));
+    stars = Array.from({ length: n }, mk);
+  }
+  addEventListener("resize", resize);
+  addEventListener("pointermove", e => {
+    mx = e.clientX; my = e.clientY;
+    tx = -(mx / W - 0.5) * 50; ty = -(my / H - 0.5) * 50;
+  });
+  addEventListener("pointerleave", () => { mx = my = -9999; tx = ty = 0; });
+  addEventListener("blur", () => { mx = my = -9999; });
+
+  function sparkle(x, y, s, a) {
+    cx.globalAlpha = a; cx.lineWidth = 1; cx.beginPath();
+    cx.moveTo(x - s, y); cx.lineTo(x + s, y);
+    cx.moveTo(x, y - s); cx.lineTo(x, y + s);
+    cx.stroke();
+  }
+
+  let last = performance.now();
+  function frame(t) {
+    const dt = Math.min(48, t - last); last = t;
+    cx.clearRect(0, 0, W, H);
+    px += (tx - px) * 0.05; py += (ty - py) * 0.05;
+    const near = [];
+
+    for (const s of stars) {
+      if (!still) {
+        s.x += s.vx * dt * 0.06 * 16; s.y += s.vy * dt * 0.06 * 16;
+        if (s.x > W + 10) s.x = -10; if (s.y < -10) s.y = H + 10;
+      }
+      let sx = s.x + px * s.z + s.ox, sy = s.y + py * s.z + s.oy;
+      const dx = sx - mx, dy = sy - my, d = Math.hypot(dx, dy);
+      let f = 0;
+      if (d < R) {
+        f = 1 - d / R;
+        const k = f * 2.2 / (d || 1);
+        s.ox += dx * k * 0.35; s.oy += dy * k * 0.35;
+        near.push({ x: sx, y: sy });
+      }
+      s.ox *= 0.94; s.oy *= 0.94;
+
+      const a = still ? 0.8 : 0.5 + 0.5 * Math.sin(t * 0.002 + s.tw);
+      cx.fillStyle = cx.strokeStyle = s.c;
+      cx.globalAlpha = Math.min(1, 0.35 + a * 0.65 + f * 0.5);
+      cx.beginPath();
+      cx.arc(sx, sy, s.r * (1 + f * 1.4), 0, 6.283);
+      cx.fill();
+      if (f > 0.25 || (s.z > 0.9 && a > 0.9)) sparkle(sx, sy, s.r * (3 + f * 5), 0.7);
+    }
+
+    // fareye yakın yıldızları ince çizgilerle birleştir
+    cx.strokeStyle = "#a9c8ff"; cx.lineWidth = 0.7;
+    for (let i = 0; i < near.length; i++) {
+      for (let j = i + 1; j < near.length; j++) {
+        const d = Math.hypot(near[i].x - near[j].x, near[i].y - near[j].y);
+        if (d < 80) {
+          cx.globalAlpha = (1 - d / 80) * 0.5;
+          cx.beginPath(); cx.moveTo(near[i].x, near[i].y); cx.lineTo(near[j].x, near[j].y); cx.stroke();
+        }
+      }
+    }
+
+    // kayan yıldız
+    if (!still) {
+      nextShoot -= dt;
+      if (nextShoot <= 0 && !shoot) {
+        shoot = { x: Math.random() * W * 0.8, y: -20, vx: 9 + Math.random() * 4, vy: 5 + Math.random() * 3, life: 1 };
+        nextShoot = 3500 + Math.random() * 4500;
+      }
+      if (shoot) {
+        const g = cx.createLinearGradient(shoot.x, shoot.y, shoot.x - shoot.vx * 9, shoot.y - shoot.vy * 9);
+        g.addColorStop(0, "#ffffff"); g.addColorStop(1, "rgba(255,255,255,0)");
+        cx.globalAlpha = shoot.life; cx.strokeStyle = g; cx.lineWidth = 2;
+        cx.beginPath(); cx.moveTo(shoot.x, shoot.y);
+        cx.lineTo(shoot.x - shoot.vx * 9, shoot.y - shoot.vy * 9); cx.stroke();
+        shoot.x += shoot.vx; shoot.y += shoot.vy; shoot.life -= 0.006;
+        if (shoot.life <= 0 || shoot.x > W + 50 || shoot.y > H + 50) shoot = null;
+      }
+    }
+    cx.globalAlpha = 1;
+    if (!still) requestAnimationFrame(frame);
+  }
+  resize();
+  requestAnimationFrame(frame);
+})();
 </script>
 </body>
 </html>
